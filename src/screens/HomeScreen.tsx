@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -134,11 +134,32 @@ const HomeScreen = () => {
   const [isPaletteVisible, setIsPaletteVisible] = useState(false);
   const [activePalette, setActivePalette] = useState(0);
   const [playerKey, setPlayerKey] = useState(1);
+  const vlcRef = useRef<any>(null);
 
   const handleChangePalette = async (palette: any) => {
     setActivePalette(palette.uiId);
     await sendPallet(palette.value);
     console.log('Palette Changed:', palette.name);
+  };
+
+  // ===============================
+  // FUNCTION CAPTURE
+  // ===============================
+  const handleCapture = async () => {
+    try {
+      if (vlcRef.current?.snapshot) {
+        console.log('🔗 Triggering hardware calibration...');
+        await fetch('http://192.168.42.1/api/v1/paramline');
+
+        vlcRef.current.snapshot();
+        console.log('📸 SNAPSHOT TRIGGERED');
+      } else {
+        console.log('❌ snapshot() tidak tersedia');
+        Alert.alert('Info', 'Snapshot belum didukung device ini');
+      }
+    } catch (e) {
+      console.log('❌ Capture Error', e);
+    }
   };
 
   return (
@@ -151,9 +172,10 @@ const HomeScreen = () => {
 
       {/* 1. RTSP VIDEO LAYER (FULL SCREEN BACKGROUND) */}
       <VLCPlayer
+        ref={vlcRef}
         key={playerKey}
         style={styles.videoStream}
-        videoAspectRatio="16:9" // Bisa diubah ke "4:3" kalau gambarnya kelihatan gepeng
+        videoAspectRatio="16:9"
         source={{
           uri: 'rtsp://192.168.42.1:8554/video',
           initOptions: [
@@ -164,21 +186,14 @@ const HomeScreen = () => {
             '--clock-synchro=0',
             '--no-drop-late-frames',
             '--skip-frames',
-            // '--no-video-title-show',
           ]
         }}
-        // source={{
-        //   uri: 'rtsp://192.168.42.1:8554/video',
-        //   initOptions: [
-        //     '--rtsp-frame-buffer-size=100000',
-        //     '--network-caching=50',
-        //     '--live-caching=50',
-        //     '--drop-late-frames',
-        //     '--skip-frames'
-        //   ],
-        // }}
         autoplay
         onPlaying={() => console.log('🔥 RTSP STREAM CONNECTED & PLAYING!')}
+        onSnapshot={(event) => {
+          console.log('📸 SNAPSHOT SAVED =>', event);
+          Alert.alert('Success', 'Photo saved');
+        }}
         onError={(error) => {
           console.log('❌ RTSP STREAM ERROR:', error)
           setTimeout(() => {
@@ -275,7 +290,7 @@ const HomeScreen = () => {
 
             <TouchableOpacity
               style={styles.shutterRing}
-              onPress={() => console.log('Capture')}
+              onPress={handleCapture}
             >
               <View style={styles.shutterCenter} />
             </TouchableOpacity>
